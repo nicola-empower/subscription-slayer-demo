@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription Slayer - Audit Your Waste</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['JetBrains Mono', 'monospace'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        neon: {
+                            red: '#ff2a6d',
+                            green: '#05d9e8',
+                            blue: '#005678',
+                            yellow: '#ffc857',
+                            purple: '#d946ef'
+                        },
+                        void: '#01012b'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0f172a;
+            background-image: 
+                linear-gradient(rgba(5, 217, 232, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(5, 217, 232, 0.03) 1px, transparent 1px);
+            background-size: 30px 30px;
+            color: #e2e8f0;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans">
+
+    <nav class="border-b border-white/10 bg-slate-900/80 backdrop-blur fixed w-full z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3 group cursor-pointer" onclick="location.reload()">
+                <div class="bg-neon-red/10 p-2 rounded-lg border border-neon-red/50 group-hover:bg-neon-red/20 transition-colors">
+                    <i data-lucide="sword" class="w-6 h-6 text-neon-red"></i>
+                </div>
+                <span class="font-mono font-bold text-xl tracking-tighter text-white">SUBSCRIPTION<span class="text-neon-red">_SLAYER</span></span>
+            </div>
+            <div class="text-xs font-mono text-slate-500 hidden md:block">v1.9.0 // SMART_KILL_SWITCH</div>
+        </div>
+    </nav>
+
+    <main class="flex-1 max-w-6xl mx-auto w-full pt-28 px-6 pb-12">
+
+        <!-- HERO -->
+        <div id="upload-section" class="text-center mb-16 transition-all duration-500">
+            <h1 class="text-4xl md:text-6xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">
+                Audit Your <span class="text-neon-red decoration-4 decoration-white">Outgoings</span>
+            </h1>
+            
+            <div class="max-w-xl mx-auto relative group">
+                <div class="absolute -inset-1 bg-gradient-to-r from-neon-red to-neon-green rounded-2xl blur opacity-20 group-hover:opacity-40 transition duration-500"></div>
+                <div id="drop-zone" class="relative glass-panel rounded-xl p-12 border-2 border-dashed border-slate-600 group-hover:border-neon-green cursor-pointer transition-all transform group-hover:scale-[1.01]">
+                    <div class="mb-4 flex justify-center">
+                        <div class="bg-slate-800 p-4 rounded-full">
+                            <i data-lucide="upload-cloud" class="w-10 h-10 text-neon-green"></i>
+                        </div>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-2">Drag & Drop CSV Here</h3>
+                    
+                    <div class="flex flex-col items-center justify-center gap-4 mt-6">
+                        <label class="bg-slate-800 hover:bg-slate-700 text-white px-6 py-2 rounded-lg font-mono text-sm border border-slate-600 transition-colors cursor-pointer">
+                            Browse Files
+                            <!-- INLINE EVENT HANDLER -->
+                            <input type="file" id="file-input" class="hidden" accept=".csv" onchange="handleFileSelect(this)">
+                        </label>
+                        <div class="flex gap-4 text-xs text-slate-500">
+                            <button onclick="simulateUpload()" class="text-neon-green hover:text-white underline cursor-pointer">Simulate Upload (Debug)</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DASHBOARD -->
+        <div id="dashboard" class="hidden space-y-8 opacity-0 transition-opacity duration-700">
+            
+            <!-- Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="glass-panel p-6 rounded-xl border-l-4 border-neon-red">
+                    <h3 class="text-slate-400 font-mono text-xs uppercase tracking-widest mb-1">Monthly Outgoings</h3>
+                    <div class="text-4xl font-bold text-white" id="total-monthly">£0.00</div>
+                    <p class="text-xs text-neon-red mt-2 font-bold"><i data-lucide="credit-card" class="w-3 h-3 inline"></i> <span id="card-risk-total">£0</span> Card Risk</p>
+                </div>
+                <div class="glass-panel p-6 rounded-xl border-l-4 border-neon-green">
+                    <h3 class="text-slate-400 font-mono text-xs uppercase tracking-widest mb-1">Active Items</h3>
+                    <div class="text-4xl font-bold text-white" id="sub-count">0</div>
+                    <p class="text-xs text-neon-green mt-2">Recurring items detected</p>
+                </div>
+                 <div class="glass-panel p-6 rounded-xl border-l-4 border-neon-yellow">
+                    <h3 class="text-slate-400 font-mono text-xs uppercase tracking-widest mb-1">Wealth Potential (10yr)</h3>
+                    <div class="text-4xl font-bold text-white" id="wealth-potential">£0.00</div>
+                    <p class="text-xs text-slate-400 mt-2">If invested @ 7%</p>
+                </div>
+            </div>
+
+            <!-- Main List -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-2 glass-panel rounded-xl p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i data-lucide="list-x" class="w-5 h-5 text-neon-red"></i> Detected Payments
+                        </h3>
+                    </div>
+                    <div class="space-y-3" id="subscription-list"></div>
+                </div>
+                <div class="space-y-6">
+                    <div class="glass-panel rounded-xl p-6">
+                        <h3 class="text-sm font-bold text-slate-300 mb-4">Payment Types</h3>
+                        <div class="relative h-48 w-full"><canvas id="costChart"></canvas></div>
+                    </div>
+                    <!-- Debug Log -->
+                    <div class="bg-slate-800/50 rounded-xl p-4 border border-slate-700">
+                         <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">System Logs</h4>
+                         <div id="debug-log" class="text-[10px] font-mono text-slate-500 h-32 overflow-y-auto p-2 bg-black/20 rounded">Initializing...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- HELPERS ---
+        function log(msg) {
+            const logEl = document.getElementById('debug-log');
+            if (!logEl) return;
+            const time = new Date().toLocaleTimeString();
+            logEl.innerHTML += `<div class="mb-1 border-b border-white/5 pb-1"><span class="text-slate-600">[${time}]</span> ${msg}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+            console.log(msg);
+        }
+
+        // --- STARTUP ---
+        try {
+            lucide.createIcons();
+            log("Icons Loaded.");
+        } catch (e) {
+            console.error("Icon error", e);
+        }
+
+        // --- KEYWORDS & DIRECTORIES ---
+        const KNOWN_SUBS_KEYWORDS = [
+            'netflix', 'spotify', 'adobe', 'prime', 'disney', 'hulu', 'gym', 'fitness', 'apple', 'google',
+            'ikano', 'creation', 'klarna', 'clearpay', 'lowell', 'natwest', 'mortgage', 'rent', 'council', 'energy',
+            'payeat', 'uber', 'just eat', 'deliveroo', 'hellofresh', 'tim hortons', 'starbucks', 'amzn', 'amazon', 'currys',
+            'youtube', 'audible', 'psn', 'xbox', 'nintendo', 'steam', 'patreon', 'onlyfans', 'chatgpt', 'openai'
+        ];
+
+        // New: Smart Directory for Action Buttons
+        const SERVICE_DIRECTORY = {
+            'netflix': { type: 'link', target: 'https://www.netflix.com/cancelplan', label: 'Cancel Online' },
+            'spotify': { type: 'link', target: 'https://www.spotify.com/account/overview/', label: 'Manage Account' },
+            'prime': { type: 'link', target: 'https://www.amazon.co.uk/gp/primecentral', label: 'Manage Prime' },
+            'amazon': { type: 'link', target: 'https://www.amazon.co.uk/gp/primecentral', label: 'Manage Prime' },
+            'adobe': { type: 'link', target: 'https://account.adobe.com/plans', label: 'Manage Plan' },
+            'disney': { type: 'link', target: 'https://www.disneyplus.com/account', label: 'Cancel Online' },
+            'apple': { type: 'link', target: 'https://support.apple.com/en-gb/HT202039', label: 'Apple Subs' },
+            'google': { type: 'link', target: 'https://play.google.com/store/account/subscriptions', label: 'Play Store' },
+            'puregym': { type: 'link', target: 'https://www.puregym.com/login/', label: 'Member Area' },
+            'gym': { type: 'email', target: 'membership@gym-name-placeholder.com' }, // Generic Fallback
+        };
+
+        let myChart = null;
+
+        // --- DRAG & DROP HANDLERS ---
+        const dropZone = document.getElementById('drop-zone');
+        
+        if(dropZone) {
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-neon-green');
+            });
+
+            dropZone.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-neon-green');
+            });
+
+            dropZone.addEventListener('drop', (ev) => {
+                ev.preventDefault();
+                log("Drop detected.");
+                dropZone.classList.remove('border-neon-green');
+                if (ev.dataTransfer.items) {
+                    [...ev.dataTransfer.items].forEach((item) => {
+                        if (item.kind === 'file') processFile(item.getAsFile());
+                    });
+                } else {
+                    [...ev.dataTransfer.files].forEach((file) => processFile(file));
+                }
+            });
+        }
+
+        // --- FILE INPUT HANDLER ---
+        function handleFileSelect(input) {
+            log("Input change detected.");
+            const file = input.files[0];
+            if (file) {
+                processFile(file);
+            } else {
+                log("No file object found in event.");
+            }
+        }
+
+        // --- CORE PROCESSING ---
+        function processFile(file) {
+            log(`Reading: ${file.name} (${Math.round(file.size/1024)} KB)`);
+            document.getElementById('drop-zone').innerHTML = `<span class="text-neon-green font-mono animate-pulse">READING...</span>`;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    log("File read. Parsing...");
+                    const parsed = parseCSV(e.target.result);
+                    log(`Found ${parsed.length} items.`);
+                    renderDashboard(parsed);
+                } catch (err) {
+                    log("CRITICAL PARSE ERROR: " + err.message);
+                    alert("Parser Failed! Check logs.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- MOCK SIMULATION ---
+        function simulateUpload() {
+            log("Running Simulation...");
+            const mockData = `Date,Counter Party,Reference,Type,Amount (GBP),Balance (GBP),Spending Category
+01/05/2025,Natwest Bank,84459242/3118438,DIRECT DEBIT,-423.92,4210.98,MORTGAGE
+01/05/2025,Lowell Group,00035051431104,DIRECT DEBIT,-5.00,4205.98,DEBT_REPAYMENT
+01/05/2025,Uber Eats,UBER *EATS,ONLINE PAYMENT,-39.46,4166.52,TAKEAWAY
+28/10/2025,Hmrc Child Benefit,BERRY00NICOL811710,DIRECT CREDIT,242.20,3874.31,INCOME`;
+            
+            const parsed = parseCSV(mockData);
+            renderDashboard(parsed);
+        }
+
+        // --- PARSER LOGIC ---
+        function parseCSV(csvText) {
+            const lines = csvText.split('\n');
+            const transactionGroups = new Map();
+            
+            const header = lines[0].toLowerCase();
+            const colsHeader = header.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+            
+            let nameIdx = colsHeader.findIndex(c => c.includes('counter') || c.includes('description') || c.includes('merchant') || c.includes('party'));
+            let refIdx = colsHeader.findIndex(c => c.includes('reference'));
+            let amountIdx = colsHeader.findIndex(c => c.includes('amount') || c.includes('cost') || c.includes('value'));
+            let typeIdx = colsHeader.findIndex(c => c.includes('type'));
+
+            if (nameIdx === -1) nameIdx = 1;
+            if (refIdx === -1) refIdx = 2;
+            if (typeIdx === -1) typeIdx = 3;
+            if (amountIdx === -1) amountIdx = 4;
+
+            log(`Mapping: Name[${nameIdx}] Ref[${refIdx}] Amt[${amountIdx}]`);
+
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i];
+                if (!line || line.trim().length < 5) continue;
+
+                const row = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+                const getVal = (idx) => row[idx] ? row[idx].replace(/^"|"$/g, '').trim() : '';
+                
+                let name = getVal(nameIdx);
+                let ref = getVal(refIdx);
+                let type = getVal(typeIdx).toUpperCase();
+                let amountStr = getVal(amountIdx);
+
+                let cleanAmountStr = amountStr.replace(/[^\d.-]/g, ''); 
+                let amount = parseFloat(cleanAmountStr);
+
+                if (isNaN(amount)) continue;
+                if (amount >= 0) continue;
+
+                let cost = Math.abs(amount);
+                let fullSearchString = (name + " " + ref).toLowerCase();
+
+                let method = "Bank Transfer";
+                let isCard = false;
+                let isDD = false;
+
+                if (type.includes('DIRECT DEBIT') || type.includes('STANDING ORDER') || type.includes('DD')) {
+                    method = "Direct Debit";
+                    isDD = true;
+                } else if (type.includes('ONLINE') || type.includes('CARD') || type.includes('VISA') || type.includes('CONTACTLESS') || type.includes('APPLE') || type.includes('GOOGLE') || type.includes('SAMSUNG')) {
+                    method = "Card Payment";
+                    isCard = true;
+                }
+
+                let cleanName = name || ref; 
+                if(cleanName.length > 25) cleanName = cleanName.substring(0, 25); 
+
+                const keywordMatch = KNOWN_SUBS_KEYWORDS.find(k => fullSearchString.includes(k));
+                if (keywordMatch) cleanName = name; 
+
+                const groupKey = cleanName;
+
+                if (transactionGroups.has(groupKey)) {
+                    const entry = transactionGroups.get(groupKey);
+                    entry.count++;
+                    entry.cost += cost; 
+                } else {
+                    transactionGroups.set(groupKey, {
+                        name: cleanName,
+                        cost: cost,
+                        count: 1,
+                        category: inferCategory(fullSearchString),
+                        type: method,
+                        isCard: isCard,
+                        isDD: isDD,
+                        isKnown: !!keywordMatch
+                    });
+                }
+            }
+
+            const results = [];
+            transactionGroups.forEach(item => {
+                if (item.isDD || item.isKnown || (item.isCard && item.count > 1)) {
+                    results.push(item);
+                }
+            });
+
+            return results.sort((a, b) => b.cost - a.cost);
+        }
+
+        function inferCategory(text) {
+            if (text.includes('gym') || text.includes('fitness') || text.includes('puregym')) return 'Health';
+            if (text.includes('netflix') || text.includes('spotify') || text.includes('disney') || text.includes('prime') || text.includes('youtube')) return 'Entertainment';
+            if (text.includes('adobe') || text.includes('google') || text.includes('apple') || text.includes('chatgpt')) return 'Software';
+            if (text.includes('natwest') || text.includes('mortgage') || text.includes('rent') || text.includes('ikano') || text.includes('lowell') || text.includes('loan')) return 'Finance/Debt';
+            if (text.includes('council') || text.includes('water') || text.includes('energy') || text.includes('gas') || text.includes('virgin') || text.includes('bt') || text.includes('sky')) return 'Utilities';
+            if (text.includes('uber') || text.includes('food') || text.includes('pret') || text.includes('payeat') || text.includes('greggs') || text.includes('tim hortons') || text.includes('deliveroo') || text.includes('asda') || text.includes('lidl') || text.includes('tesco')) return 'Food/Living';
+            if (text.includes('amzn') || text.includes('amazon')) return 'Shopping';
+            return 'General';
+        }
+
+        // --- RENDER ---
+        function renderDashboard(data) {
+            document.getElementById('upload-section').classList.add('hidden');
+            const dashboard = document.getElementById('dashboard');
+            dashboard.classList.remove('hidden');
+            setTimeout(() => dashboard.classList.remove('opacity-0'), 50);
+
+            // Metrics
+            const monthlyTotal = data.reduce((sum, sub) => sum + sub.cost, 0);
+            const yearlyTotal = monthlyTotal * 12;
+            const cardTotal = data.filter(i => i.isCard).reduce((sum, i) => sum + i.cost, 0);
+            
+            const r = 0.07 / 12;
+            const n = 120; 
+            const futureWealth = monthlyTotal * ( (Math.pow(1 + r, n) - 1) / r );
+
+            document.getElementById('total-monthly').innerText = formatCurrency(monthlyTotal);
+            document.getElementById('card-risk-total').innerText = formatCurrency(cardTotal);
+            document.getElementById('wealth-potential').innerText = formatCurrency(futureWealth);
+            document.getElementById('sub-count').innerText = data.length;
+
+            // List
+            const list = document.getElementById('subscription-list');
+            list.innerHTML = '';
+            
+            data.forEach(sub => {
+                const item = document.createElement('div');
+                const borderClass = sub.isCard ? 'border-neon-purple/50 hover:border-neon-purple' : 'border-slate-700 hover:border-slate-500';
+                const badgeColor = sub.isCard ? 'text-neon-purple border-neon-purple' : 'text-slate-400 border-slate-600';
+                
+                let freqTag = sub.count > 1 ? `${sub.count}x Found` : 'Single Detected';
+                if (sub.isDD) freqTag = 'Monthly DD';
+
+                // Smart Action Logic
+                let actionButtonHtml = '';
+                const lowerName = sub.name.toLowerCase();
+                const serviceKey = Object.keys(SERVICE_DIRECTORY).find(k => lowerName.includes(k));
+                const serviceAction = serviceKey ? SERVICE_DIRECTORY[serviceKey] : null;
+
+                if (serviceAction && serviceAction.type === 'link') {
+                    // External Link Button (e.g. Netflix)
+                    actionButtonHtml = `
+                        <a href="${serviceAction.target}" target="_blank" class="text-xs bg-neon-red/10 text-neon-red border border-neon-red/50 hover:bg-neon-red hover:text-white px-3 py-1 rounded transition-all flex items-center justify-end gap-1">
+                            ${serviceAction.label} <i data-lucide="external-link" class="w-3 h-3"></i>
+                        </a>`;
+                } else {
+                    // Fallback: Draft Email
+                    // Try to guess email or use generic placeholder
+                    let emailTarget = serviceAction && serviceAction.type === 'email' ? serviceAction.target : `support@${sub.name.replace(/\s+/g, '').toLowerCase()}.com`;
+                    
+                    actionButtonHtml = `
+                        <button onclick="triggerEmailCancel('${sub.name}', '${sub.cost}', '${emailTarget}')" class="text-xs text-slate-400 hover:text-white hover:underline mt-1 flex items-center justify-end gap-1">
+                            Draft Cancellation <i data-lucide="mail" class="w-3 h-3"></i>
+                        </button>`;
+                }
+
+                item.className = `group flex items-center justify-between bg-slate-800/50 hover:bg-slate-800 border ${borderClass} p-4 rounded-lg transition-all`;
+                
+                item.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="bg-slate-700 p-3 rounded-lg text-xl font-bold text-slate-300 group-hover:text-white w-12 h-12 flex items-center justify-center uppercase">${sub.name.charAt(0)}</div>
+                        <div>
+                            <h4 class="font-bold text-white group-hover:text-neon-green transition-colors truncate max-w-[180px] md:max-w-xs">${sub.name}</h4>
+                            <div class="flex gap-2 text-xs mt-1 flex-wrap">
+                                <span class="bg-slate-700 text-slate-300 px-2 py-0.5 rounded">${sub.category}</span>
+                                <span class="bg-transparent border ${badgeColor} px-2 py-0.5 rounded border-opacity-50">${sub.type}</span>
+                                <span class="bg-slate-900 text-slate-500 px-2 py-0.5 rounded">${freqTag}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right flex flex-col items-end gap-1">
+                        <div class="font-mono font-bold text-lg text-white">${formatCurrency(sub.cost)}</div>
+                        ${actionButtonHtml}
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+            
+            lucide.createIcons();
+            renderChart(data);
+        }
+
+        function renderChart(data) {
+            const ctx = document.getElementById('costChart').getContext('2d');
+            const cardTotal = data.filter(i => i.isCard).reduce((sum, i) => sum + i.cost, 0);
+            const bankTotal = data.filter(i => i.isDD).reduce((sum, i) => sum + i.cost, 0);
+
+            if(myChart) myChart.destroy();
+            myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Card Subscriptions', 'Direct Debits'],
+                    datasets: [{
+                        data: [cardTotal, bankTotal],
+                        backgroundColor: ['#d946ef', '#334155'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: '#94a3b8' } } } }
+            });
+        }
+
+        function formatCurrency(val) { return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(val); }
+        
+        function triggerEmailCancel(name, cost, emailTarget) { 
+            const subject = encodeURIComponent(`Formal Notice of Cancellation - Account with ${name}`);
+            const body = encodeURIComponent(`To whom it may concern,
+
+I am writing to formally request the immediate cancellation of my subscription service with ${name}.
+
+Please treat this email as my written notice to terminate the agreement. I authorize you to cancel all future direct debits or recurring card payments associated with my account immediately.
+
+Account Identification Details:
+- Account Holder Name: [Please Insert Your Name]
+- Estimated Monthly Cost: £${parseFloat(cost).toFixed(2)}
+
+Please confirm receipt of this request and provide written confirmation of the cancellation and the effective end date of the service.
+
+Sincerely,
+[Your Name]`);
+            
+            window.location.href = `mailto:${emailTarget}?subject=${subject}&body=${body}`; 
+        }
+        
+        function allowDrop(ev) { ev.preventDefault(); }
+    </script>
+</body>
+</html>
